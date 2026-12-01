@@ -171,34 +171,89 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="Switch" TargetType="CheckBox">
+    <Style x:Key="SettingsToggle" TargetType="CheckBox">
+        <Setter Property="Background" Value="{StaticResource SubtleSurface}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+        <Setter Property="Padding" Value="12,9"/>
+        <Setter Property="MinHeight" Value="54"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocus}"/>
-        <Setter Property="AutomationProperties.Name"
-                Value="{Binding RelativeSource={RelativeSource Self}, Path=ToolTip}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Grid Width="44" Height="36" Background="Transparent">
-                        <Border x:Name="Track" Height="22" CornerRadius="11"
-                                Background="#E8EDF5" BorderBrush="#8796AA" BorderThickness="1"/>
-                        <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="#66778E"
-                                 HorizontalAlignment="Left" Margin="4,0,0,0"/>
-                    </Grid>
+                    <Border x:Name="Row" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock x:Name="SwitchState" Text="꺼짐" Style="{StaticResource SecondaryText}"
+                                           Width="28" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                <Grid Width="42" Height="22" Margin="6,0,0,0">
+                                    <Border x:Name="Track" CornerRadius="11" Background="#E8EDF5"
+                                            BorderBrush="#8796AA" BorderThickness="1"/>
+                                    <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="#66778E"
+                                             HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Accent}"/>
-                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="SwitchState" Property="Text" Value="켜짐"/>
+                            <Setter TargetName="SwitchState" Property="Foreground" Value="{StaticResource Accent}"/>
                             <Setter TargetName="Track" Property="Background" Value="{StaticResource Accent}"/>
                             <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Accent}"/>
                             <Setter TargetName="Thumb" Property="Fill" Value="{StaticResource Surface}"/>
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                             <Setter TargetName="Thumb" Property="Margin" Value="0,0,4,0"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="IsEnabled" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource ButtonHover}"/>
+                            <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource ButtonHoverBorder}"/>
+                        </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.5"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                            <Setter TargetName="SwitchState" Property="Foreground" Value="{StaticResource Muted}"/>
+                            <Setter TargetName="Track" Property="Opacity" Value="0.50"/>
+                            <Setter TargetName="Thumb" Property="Opacity" Value="0.75"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SettingsDurationOption" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="MinHeight" Value="36"/>
+        <Setter Property="Margin" Value="2"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocus}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding StringFormat={}{0}초}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Option" Background="Transparent" BorderBrush="Transparent"
+                            BorderThickness="1" CornerRadius="6">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Option" Property="Background" Value="{StaticResource ButtonPressed}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Option" Property="Background" Value="{StaticResource AccentWash}"/>
+                            <Setter TargetName="Option" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

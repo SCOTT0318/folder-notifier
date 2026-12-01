@@ -117,6 +117,18 @@ internal static class Program
                 Check(!window.FolderInputError.IsVisible && window.StartButton.IsEnabled && window.OpenFolderButton.IsEnabled,
                     "Correcting the folder clears inline guidance and enables path actions");
                 window.SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.UpdateLayout();
+                Check(!window.SettingsPageHint.IsVisible && window.RecursiveSwitch.IsEnabled && window.AutoStartSwitch.IsEnabled,
+                    "Idle settings leave both monitoring options editable without a lock notice");
+                if (window.Width >= 980)
+                {
+                    var startupPosition = window.SettingsStartupCard.TranslatePoint(new Point(), window.SettingsPreferencesGrid);
+                    var notificationPosition = window.SettingsNotificationCard.TranslatePoint(new Point(), window.SettingsPreferencesGrid);
+                    Check(Math.Abs(startupPosition.Y - notificationPosition.Y) < 1
+                        && notificationPosition.X >= startupPosition.X + window.SettingsStartupCard.ActualWidth,
+                        "Wide settings lay out startup and notification cards side by side");
+                }
+                SavePreview(window, Path.Combine(parent, "ui-preview-settings-idle.png"));
                 window.RecursiveSwitch.IsChecked = true;
                 window.LoginStartupSwitch.IsChecked = true;
                 Check(startup.IsEnabled, "Login startup is registered immediately");
@@ -211,7 +223,29 @@ internal static class Program
                     "Settings remain inside the minimum window");
                 Check(window.HideButton.IsVisible && window.HideButton.IsEnabled,
                     "Settings exposes the tray hide button");
+                var minimumStartupPosition = window.SettingsStartupCard.TranslatePoint(new Point(), window.SettingsPreferencesGrid);
+                var minimumNotificationPosition = window.SettingsNotificationCard.TranslatePoint(new Point(), window.SettingsPreferencesGrid);
+                Check(Math.Abs(minimumStartupPosition.X - minimumNotificationPosition.X) < 1
+                    && minimumNotificationPosition.Y >= minimumStartupPosition.Y + window.SettingsStartupCard.ActualHeight,
+                    "Minimum settings stack the startup and notification cards without overlap");
+                Check(window.SettingsPageHint.IsVisible && window.SettingsMonitorButton.IsVisible && window.SettingsMonitorButton.IsEnabled,
+                    "Active settings explain the lock and offer a route to monitoring");
+                window.NotificationDurationSelector.SelectedItem = 2;
+                var settingsActivityCount = window.Activities.Count;
+                Check(window.SettingsNotificationPreviewButton.IsVisible && window.SettingsNotificationPreviewButton.IsEnabled,
+                    "Settings exposes notification preview while monitoring");
+                window.SettingsNotificationPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(popup.IsVisible && popup.NotificationKind.Text == "알림 미리보기"
+                    && popup.DisplayDuration == TimeSpan.FromSeconds(2)
+                    && window.Activities.Count == settingsActivityCount && window.FileCount.Text == "3"
+                    && window.UnreadNotificationCount == 3 && window.HasUnreadTrayIcon,
+                    "Settings preview uses the selected duration and preserves real file, activity and unread counts");
+                popup.Dismiss();
+                await WaitUntil(() => !popup.IsVisible);
                 SavePreview(window, Path.Combine(parent, "ui-preview-settings.png"));
+                window.SettingsMonitorButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(window.CurrentPage == WorkspacePage.Monitor && window.StopButton.IsVisible && window.IsRealtimeMonitoring,
+                    "The lock notice opens monitoring with its stop action and leaves the monitor running");
                 var recordedFileNames = window.Activities.Where(row => row.IsFile).Select(row => row.Title).ToArray();
                 window.ActivityNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Task.Delay(100);

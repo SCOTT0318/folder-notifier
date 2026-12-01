@@ -10,8 +10,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using FolderNotifier;
 
 namespace FolderNotifier.UiTests;
@@ -109,6 +111,31 @@ internal static class UpdateTests
                 && window.InstallUpdateButton.TransformToAncestor(window).Transform(new Point(0, window.InstallUpdateButton.ActualHeight)).Y < window.ActualHeight,
                 "Update installation remains reachable at the minimum window size");
             Save(window, Path.Combine(previews, "ui-preview-updates-minimum.png"));
+            var page = window.RootScroller;
+            var offset = page.VerticalOffset;
+            await RollWheelOverReleaseNotes(window, 120);
+            Check(page.VerticalOffset < offset, "Wheel up over short release notes scrolls the settings page");
+
+            var notes = string.Join("\n", Enumerable.Range(1, 50).Select(line => $"업데이트 변경 내용 {line}"));
+            handler.Reply = (request, _) => Task.FromResult(request.RequestUri!.Host == "api.github.com"
+                ? Text(Json(notes: notes)) : Bytes(Payload));
+            await window.CheckForUpdatesAsync();
+            window.UpdateLayout();
+            var notesTop = window.ReleaseNotesText.TranslatePoint(new Point(), page).Y + page.VerticalOffset;
+            page.ScrollToVerticalOffset(notesTop - page.ViewportHeight / 3);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            offset = page.VerticalOffset;
+            await RollWheelOverReleaseNotes(window, -120);
+            Check(page.VerticalOffset > offset, "Wheel down over long release notes scrolls the settings page");
+            offset = page.VerticalOffset;
+            await RollWheelOverReleaseNotes(window, 120);
+            Check(page.VerticalOffset < offset, "Wheel up over long release notes scrolls the settings page");
+            page.ScrollToBottom();
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var notesBottom = window.ReleaseNotesText.TranslatePoint(new Point(0, window.ReleaseNotesText.ActualHeight), page).Y;
+            Check(window.ReleaseNotesText.Text == notes && notesBottom > 0 && notesBottom <= page.ActualHeight,
+                "The last line of long release notes remains reachable through the settings page scroll");
+
             window.FolderInput.Text = Path.Combine(root, "감시 폴더");
             _ = window.StartMonitoringAsync();
             for (var attempt = 0; !window.IsRealtimeMonitoring && attempt < 100; attempt++) await Task.Delay(100);
@@ -163,17 +190,24 @@ internal static class UpdateTests
         }
     }
 
+    private static async Task RollWheelOverReleaseNotes(MainWindow window, int delta)
+    {
+        window.ReleaseNotesText.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+            { RoutedEvent = Mouse.MouseWheelEvent });
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+    }
+
     private static UpdateRelease Parse(string json)
     {
         using var document = JsonDocument.Parse(json);
         return AppUpdater.ParseRelease(document.RootElement);
     }
     private static string Json(string? tag = null, bool draft = false, bool prerelease = false,
-        bool digest = true, bool checksum = true) => JsonSerializer.Serialize(new
+        bool digest = true, bool checksum = true, string? notes = null) => JsonSerializer.Serialize(new
         {
             tag_name = tag ?? Future, draft, prerelease,
             html_url = AppUpdater.Repository + "/releases/tag/" + (tag ?? Future),
-            body = "업데이트 변경 내용\n• 버튼 디자인 개선\n• 새 버전 확인 및 설치",
+            body = notes ?? "업데이트 변경 내용\n• 버튼 디자인 개선\n• 새 버전 확인 및 설치",
             assets = (checksum ? new[] { "FolderNotifier-Setup.exe", "FolderNotifier-Setup.sha256" }
                 : new[] { "FolderNotifier-Setup.exe" }).Select(name => new
                 {

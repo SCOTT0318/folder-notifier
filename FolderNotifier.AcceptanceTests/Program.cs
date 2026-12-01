@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -138,7 +139,7 @@ internal static class Program
                 CheckBadge(window, expectedCount: 1);
                 Check(!window.IsVisible, "The app stays in the tray after the popup disappears");
 
-                Control<ComboBox>(window, "NotificationDurationSelector").SelectedItem = 1;
+                Control<Selector>(window, "NotificationDurationSelector").SelectedItem = 1;
                 using (var saved = JsonDocument.Parse(File.ReadAllText(config)))
                     Check(saved.RootElement.GetProperty("NotificationDurationSeconds").GetInt32() == 1,
                         "Changing the installed notification duration saves immediately while monitoring in the tray");

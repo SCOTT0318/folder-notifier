@@ -7,8 +7,40 @@
         Foreground="{StaticResource Ink}" FontFamily="{StaticResource UiFont}"
         FontSize="14" Language="ko-KR" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
-        <Style x:Key="SettingsRow" TargetType="Grid">
-            <Setter Property="Margin" Value="0,14"/>
+        <Style x:Key="SettingsSectionIcon" TargetType="Control">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Background" Value="{StaticResource AccentWash}"/>
+            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="9">
+                            <TextBlock Text="{TemplateBinding local:ButtonIcon.Glyph}" Style="{StaticResource Glyph}"
+                                       Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"
+                                       HorizontalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SettingsSectionTitle" TargetType="TextBlock" BasedOn="{StaticResource SectionTitleText}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+        </Style>
+        <Style x:Key="SettingsFieldLabel" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="SettingsFieldHelp" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
         </Style>
     </Window.Resources>
     <Grid Background="{StaticResource Canvas}">
@@ -54,11 +86,22 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <StackPanel Margin="0,25,0,19">
-                    <TextBlock x:Name="PageTitle" Text="모니터링" Style="{StaticResource PageTitleText}"/>
-                    <TextBlock x:Name="PageSubtitle" Text="새 파일이 도착하면 Windows 트레이에서 알려드려요."
-                               Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                </StackPanel>
+                <Grid Margin="0,25,0,19">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="PageTitle" Text="모니터링" Style="{StaticResource PageTitleText}"
+                                   AutomationProperties.HeadingLevel="Level1"/>
+                        <TextBlock x:Name="PageSubtitle" Text="새 파일이 도착하면 Windows 트레이에서 알려드려요."
+                                   Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    <Button x:Name="HideButton" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center"
+                            Content="트레이로 숨기기" local:ButtonIcon.Glyph="&#xE73F;" Click="HideClicked"
+                            Style="{StaticResource QuietButton}" Margin="12,0,0,0"
+                            ToolTip="창을 숨깁니다. 진행 중인 감시는 계속됩니다."/>
+                </Grid>
                 <Grid x:Name="MonitorOverview" Grid.Row="1" Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -321,120 +364,184 @@
                     </Grid>
                 </Border>
 
-                <StackPanel x:Name="SettingsView" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,22">
-                    <Border x:Name="SettingsCard" Style="{StaticResource Card}" Padding="19,17">
+                <StackPanel x:Name="SettingsView" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,24">
+                    <Border x:Name="SettingsCard" Style="{StaticResource Card}" Padding="18,16">
                         <StackPanel>
-                            <DockPanel>
-                                <Button x:Name="HideButton" DockPanel.Dock="Right" Content="트레이로 숨기기"
-                                        local:ButtonIcon.Glyph="&#xE73F;" Click="HideClicked" Style="{StaticResource QuietButton}"
-                                        ToolTip="닫기(X)와 같이 창을 숨기고 감시를 계속합니다."
-                                        Padding="10,6" MinHeight="34" Margin="12,0,0,0"/>
-                                <TextBlock Text="감시 및 실행" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center"/>
+                            <DockPanel Margin="0,0,0,12">
+                                <Control local:ButtonIcon.Glyph="&#xE8B7;" Style="{StaticResource SettingsSectionIcon}"/>
+                                <TextBlock Text="폴더 감시" Style="{StaticResource SettingsSectionTitle}"/>
                             </DockPanel>
-                            <TextBlock x:Name="SettingsPageHint" Text="감시를 중지하면 하위 폴더와 앱 실행 시 감시 옵션을 변경할 수 있습니다."
-                                       Visibility="Collapsed" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                            <Grid Style="{StaticResource SettingsRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,14,0">
-                                    <TextBlock Text="하위 폴더 포함" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock Text="선택한 폴더 안의 모든 하위 폴더를 감시합니다."
-                                               Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <CheckBox x:Name="RecursiveSwitch" Style="{StaticResource SettingsToggle}"
+                                      AutomationProperties.Name="하위 폴더 포함"
+                                      AutomationProperties.HelpText="선택한 폴더 안의 모든 하위 폴더를 감시합니다.">
+                                <StackPanel>
+                                    <TextBlock Text="하위 폴더 포함" Style="{StaticResource SettingsFieldLabel}"/>
+                                    <TextBlock Text="선택한 폴더 안의 모든 하위 폴더를 감시합니다." Style="{StaticResource SettingsFieldHelp}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="RecursiveSwitch" Grid.Column="1" Style="{StaticResource Switch}" ToolTip="하위 폴더 포함"/>
-                            </Grid>
-                            <Border Height="1" Background="{StaticResource Line}"/>
-                            <Grid Style="{StaticResource SettingsRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,14,0">
-                                    <TextBlock Text="앱 실행 시 감시" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock Text="앱을 열면 마지막으로 저장한 폴더를 자동으로 감시합니다."
-                                               Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </CheckBox>
+                            <CheckBox x:Name="AutoStartSwitch" Style="{StaticResource SettingsToggle}" Margin="0,8,0,0"
+                                      AutomationProperties.Name="앱 실행 시 감시"
+                                      AutomationProperties.HelpText="앱을 직접 열면 마지막으로 저장한 폴더를 자동으로 감시합니다.">
+                                <StackPanel>
+                                    <TextBlock Text="앱 실행 시 감시" Style="{StaticResource SettingsFieldLabel}"/>
+                                    <TextBlock Text="앱을 직접 열면 마지막으로 저장한 폴더를 자동으로 감시합니다."
+                                               Style="{StaticResource SettingsFieldHelp}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoStartSwitch" Grid.Column="1" Style="{StaticResource Switch}" ToolTip="다음 앱 실행 시 감시 시작"/>
-                            </Grid>
-                            <Border Height="1" Background="{StaticResource Line}"/>
-                            <Grid Style="{StaticResource SettingsRow}" Margin="0,14,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,14,0">
-                                    <TextBlock Text="로그인 시 실행" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock x:Name="StartupHint" Text="Windows 로그인 후 트레이에서 감시를 시작합니다."
-                                               Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                </StackPanel>
-                                <CheckBox x:Name="LoginStartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" ToolTip="Windows 로그인 시 자동 실행"/>
-                            </Grid>
+                            </CheckBox>
+                            <Border x:Name="SettingsPageHint" Visibility="Collapsed" Background="{StaticResource AccentWash}"
+                                    CornerRadius="8" Padding="12,8" Margin="0,10,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Control local:ButtonIcon.Glyph="&#xE72E;" Style="{StaticResource SettingsSectionIcon}"
+                                             Width="16" Height="18" FontSize="16" Background="Transparent"/>
+                                    <TextBlock Grid.Column="1" Text="이 두 옵션을 변경하려면 감시를 먼저 중지하세요."
+                                               FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                    <Button x:Name="SettingsMonitorButton" Grid.Column="2" Content="모니터링 열기"
+                                            Click="NavigateMonitor" Style="{StaticResource QuietButton}"
+                                            Padding="10,5" MinHeight="36" Margin="12,0,0,0"/>
+                                </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}" Padding="19,17" Margin="0,13,0,0">
+
+                    <Grid x:Name="SettingsPreferencesGrid" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition x:Name="SettingsColumnGutter" Width="14"/>
+                            <ColumnDefinition x:Name="SettingsNotificationColumn" Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition x:Name="SettingsRowGutter" Height="0"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border x:Name="SettingsStartupCard" Style="{StaticResource Card}" Padding="18,16">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Control local:ButtonIcon.Glyph="&#xE770;" Style="{StaticResource SettingsSectionIcon}"/>
+                                    <TextBlock Text="Windows 시작" Style="{StaticResource SettingsSectionTitle}"/>
+                                </DockPanel>
+                                <CheckBox x:Name="LoginStartupSwitch" Style="{StaticResource SettingsToggle}"
+                                          AutomationProperties.Name="로그인 시 실행"
+                                          AutomationProperties.HelpText="{Binding Text, ElementName=StartupHint}">
+                                    <StackPanel>
+                                        <TextBlock Text="로그인 시 실행" Style="{StaticResource SettingsFieldLabel}"/>
+                                        <TextBlock x:Name="StartupHint" Style="{StaticResource SettingsFieldHelp}"
+                                                   Text="Windows 로그인 후 트레이에서 저장한 폴더를 감시합니다."
+                                                   AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SettingsNotificationCard" Grid.Column="2" Style="{StaticResource Card}" Padding="18,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel>
+                                        <Control local:ButtonIcon.Glyph="&#xEA8F;" Style="{StaticResource SettingsSectionIcon}"/>
+                                        <TextBlock Text="알림" Style="{StaticResource SettingsSectionTitle}"/>
+                                    </DockPanel>
+                                    <Button x:Name="SettingsNotificationPreviewButton" Grid.Column="1" Content="알림 미리보기"
+                                            Click="TestNotificationClicked" Style="{StaticResource QuietButton}"
+                                            Padding="10,5" MinHeight="36" Margin="8,0,0,0"/>
+                                </Grid>
+                                <TextBlock x:Name="NotificationDurationLabel" Text="알림 표시 시간" Style="{StaticResource SettingsFieldLabel}"/>
+                                <ListBox x:Name="NotificationDurationSelector" Margin="0,6,0,0"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=NotificationDurationLabel}"
+                                         AutomationProperties.HelpText="알림에 마우스를 올리거나 포커스를 두면 닫히지 않습니다."
+                                         KeyboardNavigation.TabNavigation="Once"
+                                         Background="{StaticResource SubtleSurface}" BorderBrush="{StaticResource Line}"
+                                         ItemContainerStyle="{StaticResource SettingsDurationOption}">
+                                    <ListBox.Template>
+                                        <ControlTemplate TargetType="ListBox">
+                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="1" CornerRadius="8" Padding="3" SnapsToDevicePixels="True">
+                                                <ItemsPresenter/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ListBox.Template>
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding StringFormat={}{0}초}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Text="알림에 마우스를 올리거나 포커스를 두면 닫히지 않습니다."
+                                           Style="{StaticResource SettingsFieldHelp}" Margin="0,7,0,0"/>
+                                <TextBlock x:Name="NotificationDurationError" Visibility="Collapsed"
+                                           Text="표시 시간을 저장하지 못했습니다. 다시 선택해 주세요."
+                                           Style="{StaticResource SettingsFieldHelp}" Foreground="{StaticResource Danger}"
+                                           AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border x:Name="UpdatePanel" Style="{StaticResource Card}" Padding="18,16" Margin="0,14,0,0">
                         <StackPanel>
-                            <TextBlock Text="알림" Style="{StaticResource SectionTitleText}"/>
-                            <Grid Margin="0,13,0,0">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,14,0">
-                                    <TextBlock Text="알림 표시 시간" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock Text="알림에 마우스를 올려 두면 계속 표시됩니다."
-                                               Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                </StackPanel>
-                                <ComboBox x:Name="NotificationDurationSelector" Grid.Column="1" Width="86" MinHeight="36"
-                                          VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="9,4"
-                                          Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
-                                          AutomationProperties.Name="알림 표시 시간">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate><TextBlock Text="{Binding StringFormat={}{0}초}"/></DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
+                                <DockPanel>
+                                    <Control local:ButtonIcon.Glyph="&#xE895;" Style="{StaticResource SettingsSectionIcon}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="버전 및 업데이트" Style="{StaticResource SettingsSectionTitle}"/>
+                                        <TextBlock x:Name="CurrentVersionText" Style="{StaticResource SettingsFieldHelp}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Button x:Name="CheckUpdateButton" Grid.Column="1" Content="업데이트 확인"
+                                        Style="{StaticResource SoftButton}" Click="CheckUpdateClicked"
+                                        VerticalAlignment="Center" Margin="10,0,0,0"/>
                             </Grid>
-                        </StackPanel>
-                    </Border>
-                    <Border x:Name="UpdatePanel" Style="{StaticResource Card}" Padding="19,17" Margin="0,13,0,0">
-                        <StackPanel>
-                            <DockPanel>
-                                <Border DockPanel.Dock="Right" Background="{StaticResource AccentWash}" CornerRadius="8"
-                                        Padding="8,4" Margin="10,0,0,0">
-                                    <TextBlock x:Name="CurrentVersionText" Foreground="{StaticResource Accent}" FontSize="12" FontWeight="SemiBold"/>
-                                </Border>
-                                <TextBlock Text="버전 및 업데이트" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center"/>
-                            </DockPanel>
-                            <TextBlock x:Name="UpdateStatusText" Text="최신 정식 버전을 확인할 수 있습니다."
-                                       FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,13,0,0"
-                                       AutomationProperties.LiveSetting="Polite"/>
-                            <TextBlock x:Name="UpdateDetailText" Margin="0,5,0,0" TextWrapping="Wrap">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                                        <Style.Triggers>
-                                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <ScrollViewer x:Name="ReleaseNotesScroller" Visibility="Collapsed" MaxHeight="150"
-                                          VerticalScrollBarVisibility="Auto" Margin="0,11,0,0">
-                                <TextBlock x:Name="ReleaseNotesText" TextWrapping="Wrap" FontSize="13" LineHeight="20"/>
-                            </ScrollViewer>
-                            <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" Height="5" Maximum="100"
-                                         Foreground="{StaticResource Accent}" Background="{StaticResource Line}" Margin="0,13,0,0"
-                                         AutomationProperties.Name="업데이트 다운로드 진행률"/>
-                            <WrapPanel Margin="0,12,0,0">
-                                <Button x:Name="CheckUpdateButton" Content="업데이트 확인" local:ButtonIcon.Glyph="&#xE895;"
-                                        Style="{StaticResource SoftButton}" Click="CheckUpdateClicked" Margin="0,0,7,4"/>
-                                <Button x:Name="InstallUpdateButton" Content="다운로드 및 설치" local:ButtonIcon.Glyph="&#xE896;"
-                                        Style="{StaticResource PrimaryButton}" Click="InstallUpdateClicked" Visibility="Collapsed" Margin="0,0,7,4"/>
-                                <Button x:Name="CancelUpdateButton" Content="취소" Style="{StaticResource QuietButton}"
-                                        Click="CancelUpdateClicked" Visibility="Collapsed" Margin="0,0,7,4"/>
-                                <Button x:Name="ReleasePageButton" Content="배포 페이지" local:ButtonIcon.Glyph="&#xE8A7;"
-                                        Style="{StaticResource QuietButton}" Click="ReleasePageClicked" Visibility="Collapsed" Margin="0,0,0,4"/>
-                            </WrapPanel>
+                            <Border Background="{StaticResource SubtleSurface}" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="UpdateStatusText" Text="아직 업데이트를 확인하지 않았습니다."
+                                               FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                    <TextBlock x:Name="UpdateDetailText">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource SettingsFieldHelp}">
+                                                <Style.Triggers>
+                                                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" Height="5" Maximum="100"
+                                                 Foreground="{StaticResource Accent}" Background="{StaticResource Line}" Margin="0,10,0,0"
+                                                 AutomationProperties.Name="업데이트 다운로드 진행률"/>
+                                    <WrapPanel>
+                                        <Button x:Name="InstallUpdateButton" Content="다운로드 및 설치" local:ButtonIcon.Glyph="&#xE896;"
+                                                Style="{StaticResource PrimaryButton}" Click="InstallUpdateClicked"
+                                                Visibility="Collapsed" Margin="0,10,8,0"/>
+                                        <Button x:Name="CancelUpdateButton" Content="취소" Style="{StaticResource QuietButton}"
+                                                Click="CancelUpdateClicked" Visibility="Collapsed" Margin="0,10,8,0"/>
+                                        <Button x:Name="ReleasePageButton" Content="배포 페이지" local:ButtonIcon.Glyph="&#xE8A7;"
+                                                Style="{StaticResource QuietButton}" Click="ReleasePageClicked"
+                                                Visibility="Collapsed" Margin="0,10,0,0"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="ReleaseNotesPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="변경 내용" Style="{StaticResource SettingsFieldLabel}"/>
+                                    <TextBlock x:Name="ReleaseNotesText" TextWrapping="Wrap" FontSize="13" LineHeight="20" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
                 </StackPanel>

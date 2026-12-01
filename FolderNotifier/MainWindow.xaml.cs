@@ -110,7 +110,7 @@ internal partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             LoginStartupSwitch.IsEnabled = false;
-            StartupHint.Text = "자동 실행 설정 접근 오류";
+            StartupHint.Text = "자동 실행 설정을 읽지 못했습니다. 파일 기록에서 오류를 확인하세요.";
             AddHistory("자동 실행 확인 실패", ex.Message);
         }
         LoginStartupSwitch.Checked += LoginStartupChanged;
@@ -157,7 +157,7 @@ internal partial class MainWindow : Window
                 settings.Save();
             }
             startupRegistration.SetEnabled(enabled);
-            StartupHint.Text = "Windows 로그인 후 트레이에서 감시를 시작합니다.";
+            StartupHint.Text = "Windows 로그인 후 트레이에서 저장한 폴더를 감시합니다.";
             AddHistory(enabled ? "Windows 자동 실행 켜짐" : "Windows 자동 실행 꺼짐",
                 enabled ? "다음 로그인부터 저장된 폴더 감시를 시작합니다." : "Windows 로그인 자동 실행 등록을 해제했습니다.");
         }
@@ -166,7 +166,7 @@ internal partial class MainWindow : Window
             changingStartup = true;
             try { LoginStartupSwitch.IsChecked = !enabled; }
             finally { changingStartup = false; }
-            StartupHint.Text = "설정 실패 · 최근 활동 확인";
+            StartupHint.Text = "자동 실행 설정을 저장하지 못했습니다. 파일 기록에서 오류를 확인하세요.";
             AddHistory("자동 실행 설정 실패", ex.Message);
         }
     }
@@ -181,11 +181,13 @@ internal partial class MainWindow : Window
         {
             settings.Save();
             NotificationPopup?.SetDisplayDuration(seconds);
+            NotificationDurationError.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             settings.NotificationDurationSeconds = previous;
             NotificationDurationSelector.SelectedItem = previous;
+            NotificationDurationError.Visibility = Visibility.Visible;
             AddHistory("알림 시간 저장 실패", ex.Message);
         }
     }
@@ -352,11 +354,12 @@ internal partial class MainWindow : Window
         }
         PageTitle.Text = monitoring ? "모니터링" : activity ? "파일 기록" : "환경 설정";
         PageSubtitle.Text = monitoring ? "새 파일이 도착하면 Windows 트레이에서 알려드려요."
-            : activity ? "최근 활동 500개를 최신순으로 표시합니다." : "감시 범위, 알림 표시 시간과 자동 실행을 설정합니다.";
+            : activity ? "최근 활동 500개를 최신순으로 표시합니다." : "폴더 감시, 자동 실행, 알림을 관리합니다.";
         MonitorOverview.Visibility = monitoring ? Visibility.Visible : Visibility.Collapsed;
         ActivityCard.Visibility = settingsPage ? Visibility.Collapsed : Visibility.Visible;
         ActivityHeading.Text = monitoring ? "최근 활동" : "전체 활동";
         SettingsView.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
+        HideButton.Visibility = SettingsView.Visibility;
         ClearHistoryPrompt.Visibility = Visibility.Collapsed;
         UpdateWorkspaceLayout();
         RootScroller.ScrollToTop();
@@ -373,6 +376,12 @@ internal partial class MainWindow : Window
         InboxColumn.Width = new GridLength(stacked ? 0 : 252);
         OverviewRowGutter.Height = new GridLength(stacked ? 12 : 0);
         InboxRow.Height = stacked ? GridLength.Auto : new GridLength(0);
+        var stackedSettings = RootScroller.ActualWidth < 740;
+        Grid.SetColumn(SettingsNotificationCard, stackedSettings ? 0 : 2);
+        Grid.SetRow(SettingsNotificationCard, stackedSettings ? 2 : 0);
+        SettingsColumnGutter.Width = new GridLength(stackedSettings ? 0 : 14);
+        SettingsNotificationColumn.Width = new GridLength(stackedSettings ? 0 : 1, GridUnitType.Star);
+        SettingsRowGutter.Height = new GridLength(stackedSettings ? 14 : 0);
         var minimumHeight = CurrentPage == WorkspacePage.Monitor ? (stacked ? 730 : 540) : 385;
         MainSurface.Height = CurrentPage == WorkspacePage.Settings ? double.NaN : Math.Max(minimumHeight, RootScroller.ActualHeight);
     }

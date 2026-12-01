@@ -17,9 +17,10 @@ internal partial class MainWindow
     private async void OpenUpdatesClicked(object sender, RoutedEventArgs e)
     {
         NavigateTo(WorkspacePage.Settings);
-        UpdatePanel.BringIntoView();
+        UpdateStatusText.BringIntoView();
         await CheckForUpdatesAsync();
-        UpdatePanel.BringIntoView();
+        if (CurrentPage == WorkspacePage.Settings)
+            (InstallUpdateButton.IsVisible ? (FrameworkElement)InstallUpdateButton : UpdateDetailText).BringIntoView();
     }
 
     private async void CheckUpdateClicked(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync();
@@ -29,7 +30,7 @@ internal partial class MainWindow
     {
         if (updateCancellation is not null || closing) return;
         availableRelease = null;
-        ReleasePageButton.Visibility = ReleaseNotesScroller.Visibility = InstallUpdateButton.Visibility = Visibility.Collapsed;
+        ReleasePageButton.Visibility = ReleaseNotesPanel.Visibility = InstallUpdateButton.Visibility = Visibility.Collapsed;
         SetUpdateBusy(true, true);
         UpdateStatusText.Text = "최신 버전을 확인하고 있어요";
         UpdateDetailText.Text = "공식 GitHub 배포 정보를 조회합니다…";
@@ -42,7 +43,7 @@ internal partial class MainWindow
             availableRelease = release;
             ReleasePageButton.Visibility = Visibility.Visible;
             ReleaseNotesText.Text = string.IsNullOrWhiteSpace(release.Notes) ? "등록된 변경 내용이 없습니다." : release.Notes;
-            ReleaseNotesScroller.Visibility = Visibility.Visible;
+            ReleaseNotesPanel.Visibility = Visibility.Visible;
             var newer = release.Version > AppUpdater.CurrentVersion;
             UpdateStatusText.Text = newer ? $"새 버전 v{release.DisplayVersion}을 설치할 수 있어요"
                 : release.Version == AppUpdater.CurrentVersion ? "최신 버전을 사용하고 있어요" : "최신 공개 버전보다 새로운 버전을 사용하고 있어요";
