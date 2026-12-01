@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Windows-11-3767F1?style=flat-square" alt="Windows 11" />
   <img src="https://img.shields.io/badge/Architecture-x64-536783?style=flat-square" alt="x64" />
   <img src="https://img.shields.io/badge/UI-%ED%95%9C%EA%B5%AD%EC%96%B4-20844D?style=flat-square" alt="한국어 UI" />
-  <img src="https://img.shields.io/badge/Source-v1.9.2-3767F1?style=flat-square" alt="현재 소스 v1.9.2" />
+  <img src="https://img.shields.io/badge/Source-v1.9.3-3767F1?style=flat-square" alt="현재 소스 v1.9.3" />
   <a href="https://github.com/SCOTT0318/folder-notifier/releases/latest"><img src="https://img.shields.io/github/v/release/SCOTT0318/folder-notifier?style=flat-square&amp;label=Release&amp;color=536783" alt="최신 공개 릴리스" /></a>
 </p>
 
@@ -30,7 +30,7 @@
 ---
 
 > [!NOTE]
-> **v1.9.2 · 2026-12-01** — 모니터링, 파일 기록, 환경 설정, 알림 팝업을 정리했습니다. 기존 앱에서 **업데이트 확인**을 선택하세요. [변경 내용](docs/releases/v1.9.2.md)을 확인하세요.
+> **v1.9.3 · 2026-12-01** — 창을 닫거나 **트레이로 숨기기**를 누르면 안내 팝업 없이 트레이로 이동합니다. [변경 내용](docs/releases/v1.9.3.md)을 확인하세요.
 
 <p align="center">
   <a href="#주요-기능">주요 기능</a> &nbsp;·&nbsp;

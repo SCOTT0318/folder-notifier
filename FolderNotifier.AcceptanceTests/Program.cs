@@ -78,9 +78,8 @@ internal static class Program
                 await WaitUntil(() => !window.IsVisible);
                 var mainHandle = new WindowInteropHelper(window).Handle;
                 Check(!IsWindowVisible(mainHandle), "The actual Windows main window is hidden to the tray");
-                var hint = Get(window, "NotificationPopup");
-                if (hint is not null) Invoke(hint, "DismissImmediately");
-                Check(Count(window) == 0, "Tray hide guidance does not set an unread badge");
+                Check(Popup(window) is null && Count(window) == 0,
+                    "Hiding to the tray creates neither a notification window nor an unread badge");
 
                 var detectionTimer = Stopwatch.StartNew();
                 File.WriteAllText(Path.Combine(folder, "실제 추가 파일.txt"), "Tray acceptance fixture.");

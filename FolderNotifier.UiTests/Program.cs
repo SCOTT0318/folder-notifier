@@ -244,19 +244,17 @@ internal static class Program
                 Check(error is not null, "Corrupt settings recover with an error");
                 window.Close();
                 Check(!window.IsVisible, "Close hides to tray");
-                Check(popup.IsVisible, "Tray hide guidance is visible while the main window is hidden");
-                Check(window.UnreadNotificationCount == 3, "Tray hide guidance does not create an extra unread notification");
+                Check(!popup.IsVisible, "Closing the main window does not show a tray guidance popup");
+                Check(window.UnreadNotificationCount == 3 && window.HasUnreadTrayIcon,
+                    "Closing the main window preserves the existing unread badge");
                 typeof(Window).GetMethod("OnActivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                     .Invoke(window, new object[] { EventArgs.Empty });
                 Check(window.UnreadNotificationCount == 3 && window.HasUnreadTrayIcon,
                     "Activation delivered to a hidden tray window cannot acknowledge its unread badge");
-                popup.OpenAppButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await WaitUntil(() => !popup.IsVisible);
-                Check(window.IsVisible && !popup.IsVisible, "Notification action restores the app and dismisses the popup");
-                Check(window.CurrentPage == WorkspacePage.Activity && window.ActivityCard.IsVisible,
-                    "The notification's file-list action opens the actual file-history page");
+                window.ShowWindow();
+                Check(window.IsVisible && !popup.IsVisible, "Opening from the tray restores the app without a popup");
                 Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null,
-                    "Opening the app from the notification clears unread indicators");
+                    "Opening from the tray clears unread indicators");
                 window.MonitorNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(window.StartButton.IsVisible && window.StartButton.IsEnabled && !window.StopButton.IsVisible,
                     "Start is the single visible monitoring action after stopping");
@@ -314,8 +312,11 @@ internal static class Program
                     Check(background.UnreadNotificationCount == 1 && background.HasUnreadTrayIcon,
                         "Tray-only monitoring retains a badge after a new file arrives");
                     await background.StopMonitoringAsync();
-                    background.ShowWindow();
-                    await Task.Delay(200);
+                    var filePopup = background.NotificationPopup!;
+                    filePopup.OpenAppButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await WaitUntil(() => !filePopup.IsVisible);
+                    Check(background.IsVisible && background.CurrentPage == WorkspacePage.Activity && background.ActivityCard.IsVisible,
+                        "The real file popup restores the hidden app on its file-history page");
                     Check(background.StatusText.Text == "중지됨", "Showing a stopped startup window does not restart monitoring");
                     Check(background.UnreadNotificationCount == 0 && !background.HasUnreadTrayIcon, "Restoring the main window acknowledges pending notifications");
                 }

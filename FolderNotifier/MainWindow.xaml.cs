@@ -43,7 +43,6 @@ internal partial class MainWindow : Window
     private bool exiting;
     private bool closing;
     private bool sessionEnding;
-    private bool hideHintShown;
     private bool firstLoad = true;
     private bool changingStartup;
     private string trayStatus = "대기 중";
@@ -218,7 +217,7 @@ internal partial class MainWindow : Window
         await StartMonitoringAsync();
     }
     private void OpenFolderClicked(object sender, RoutedEventArgs e) => OpenFolder();
-    private void HideClicked(object sender, RoutedEventArgs e) => HideToTray();
+    private void HideClicked(object sender, RoutedEventArgs e) => Hide();
     private void ExitClicked(object sender, RoutedEventArgs e) => ExitApp();
     private void TestNotificationClicked(object sender, RoutedEventArgs e)
     {
@@ -572,20 +571,13 @@ internal partial class MainWindow : Window
         Activate();
         MarkNotificationsRead();
     }
-    private void HideToTray()
-    {
-        Hide();
-        if (hideHintShown) return;
-        hideHintShown = true;
-        ShowNotification("폴더 알림이 실행 중입니다", "트레이 아이콘을 두 번 클릭하면 창이 열립니다. 종료는 트레이 메뉴에서 선택하세요.", unreadCount: 0);
-    }
     internal void ExitApp() { exiting = true; Close(); }
     internal void PrepareForSessionEnd() { sessionEnding = exiting = true; cancellation?.Cancel(); updateCancellation?.Cancel(); NotificationPopup?.DismissImmediately(); tray.Visible = false; }
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
         if (sessionEnding) return;
         if (closing) { e.Cancel = true; return; }
-        if (!exiting) { e.Cancel = true; HideToTray(); return; }
+        if (!exiting) { e.Cancel = true; Hide(); return; }
         e.Cancel = true; closing = true; IsEnabled = false;
         updateCancellation?.Cancel();
         await StopMonitoringAsync();
