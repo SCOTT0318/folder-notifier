@@ -5,73 +5,130 @@
     Width="420" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
     ShowInTaskbar="False" ShowActivated="False" Topmost="True"
     WindowStartupLocation="Manual" Background="Transparent" AllowsTransparency="True"
-    FontFamily="Segoe UI Variable, Malgun Gothic" FontSize="14" Foreground="{StaticResource Ink}"
+    FontFamily="{StaticResource UiFont}" FontSize="14" Foreground="{StaticResource Ink}"
     UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" KeyDown="NotificationKeyDown"
     MouseEnter="PauseDismissal" MouseLeave="ResumeDismissal">
     <Grid ClipToBounds="True">
-    <Border x:Name="ArrivalSurface" Background="#F5F8FD" BorderBrush="#D6E0EF" BorderThickness="1" CornerRadius="14" Margin="8">
-        <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.16" Color="#173452"/></Border.Effect>
-        <Border.RenderTransform><TranslateTransform x:Name="ArrivalTranslation"/></Border.RenderTransform>
-        <StackPanel>
-            <Grid Margin="20,14,12,0">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <Image Source="pack://application:,,,/FolderNotifier;component/Assets/folder-notifier.png" Width="22" Height="22" Margin="0,0,8,0"/>
-                <TextBlock Grid.Column="1" Text="폴더 알림" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
-                <TextBlock x:Name="NotificationTime" Grid.Column="2" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <Button x:Name="DismissButton" Grid.Column="3" Click="DismissClicked" Style="{StaticResource QuietButton}"
-                    Padding="8" MinHeight="28" AutomationProperties.Name="알림 닫기" ToolTip="알림 닫기">
-                    <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="11" Foreground="{StaticResource Muted}"/>
-                </Button>
-            </Grid>
-            <Grid Margin="16,18,22,8">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Grid Width="80" Height="80" HorizontalAlignment="Left">
-                    <Image x:Name="NotificationGraphic" Width="80" Height="80" RenderTransformOrigin="0.5,0.35" AutomationProperties.Name="새 알림 종 그래픽">
-                        <Image.RenderTransform><RotateTransform x:Name="BellRotation"/></Image.RenderTransform>
-                    </Image>
-                    <Border x:Name="PopupCountBadge" Background="#E84E5D" BorderBrush="White" BorderThickness="2" CornerRadius="12" Padding="6,2" MinWidth="24" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,0">
-                        <TextBlock x:Name="PopupCount" Text="1" FontSize="11" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
-                    </Border>
-                </Grid>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="NotificationKind" FontSize="11" FontWeight="SemiBold" Foreground="#B34353"/>
-                    <TextBlock x:Name="NotificationTitle" FontSize="21" FontWeight="SemiBold" Margin="0,7,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Grid>
-            <TextBlock x:Name="NotificationMessage" Margin="22,6,22,20" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxHeight="160" TextTrimming="CharacterEllipsis"/>
-            <StackPanel x:Name="FilePanel" Margin="20,4,20,20" Visibility="Collapsed">
-                <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="FileList" AutomationProperties.Name="추가된 파일 이름">
-                        <ItemsControl.ItemTemplate><DataTemplate>
-                            <Border Background="White" BorderBrush="#E1E8F3" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,4" ToolTip="{Binding FullPath}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Image Source="{Binding Icon}" Width="44" Height="50" HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.Name="{Binding Extension}"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="96" LineHeight="24" AutomationProperties.Name="{Binding Name}"/>
-                                        <TextBlock Text="{Binding Extension}" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" Margin="0,5,0,0"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </DataTemplate></ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-                <TextBlock x:Name="OverflowText" FontSize="12" Foreground="{StaticResource Accent}" Margin="0,10,0,0"/>
-                <Grid Margin="2,14,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="FolderContext" Grid.Column="1" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
-                </Grid>
-            </StackPanel>
-            <Border Background="White" BorderBrush="#E1E8F3" BorderThickness="0,1,0,0" Padding="14,10">
-                <Grid>
-                    <TextBlock Text="마우스를 올리면 계속 표시" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                    <Button x:Name="OpenAppButton" Click="OpenClicked" HorizontalAlignment="Right" Style="{StaticResource PrimaryButton}" Padding="12,9" FontSize="12" MinHeight="36">
-                        <TextBlock x:Name="OpenActionText" Text="파일 목록 보기 →" Foreground="White"/>
+        <Border x:Name="ArrivalSurface" Margin="10,7,10,11" Background="{StaticResource Surface}"
+            BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="14">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.16" Color="#182337"/>
+            </Border.Effect>
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="ArrivalTranslation"/>
+            </Border.RenderTransform>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="20,10,10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Image Source="pack://application:,,,/FolderNotifier;component/Assets/folder-notifier.png"
+                        Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="폴더 알림" FontSize="12" FontWeight="SemiBold"
+                        Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="NotificationTime" Grid.Column="2" Margin="0,0,8,0"
+                        Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                    <Button x:Name="DismissButton" Grid.Column="3" Click="DismissClicked" Style="{StaticResource QuietButton}"
+                        Width="32" Height="32" MinHeight="32" Padding="0" Background="Transparent" BorderBrush="Transparent"
+                        AutomationProperties.Name="알림 닫기" ToolTip="알림 닫기">
+                        <TextBlock Text="&#xE711;" FontFamily="{StaticResource GlyphFont}" FontSize="12"/>
                     </Button>
                 </Grid>
-            </Border>
-        </StackPanel>
-    </Border>
+
+                <Grid Grid.Row="1" Margin="16,7,20,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="70" Height="66" Margin="0,0,12,0">
+                        <Image x:Name="NotificationGraphic" Width="64" Height="64" HorizontalAlignment="Left"
+                            RenderTransformOrigin="0.5,0.35">
+                            <Image.RenderTransform>
+                                <RotateTransform x:Name="BellRotation"/>
+                            </Image.RenderTransform>
+                        </Image>
+                        <Border x:Name="PopupCountBadge" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Padding="6,2" MinWidth="24" Background="{StaticResource Accent}" BorderBrush="{StaticResource Surface}"
+                            BorderThickness="2" CornerRadius="11">
+                            <TextBlock x:Name="PopupCount" FontSize="11" FontWeight="SemiBold"
+                                Foreground="White" HorizontalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="NotificationKind" FontSize="12" FontWeight="SemiBold"
+                            Foreground="{StaticResource Accent}" Margin="0,0,0,3"/>
+                        <TextBlock x:Name="NotificationTitle" FontSize="20" FontWeight="SemiBold" LineHeight="25"
+                            LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50"/>
+                    </StackPanel>
+                </Grid>
+
+                <ScrollViewer x:Name="BodyScroll" Grid.Row="2" MaxHeight="290" Margin="20,0,20,0"
+                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                    AutomationProperties.Name="알림 내용">
+                    <StackPanel>
+                        <TextBlock x:Name="NotificationMessage" Margin="0,0,0,16" Foreground="{StaticResource Muted}"
+                            TextWrapping="Wrap" LineHeight="21" LineStackingStrategy="BlockLineHeight"/>
+                        <StackPanel x:Name="FilePanel" Margin="0,0,0,14" Visibility="Collapsed">
+                            <ItemsControl x:Name="FileList" AutomationProperties.Name="추가된 파일">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource Canvas}" BorderBrush="{StaticResource Surface}" BorderThickness="0,0,0,2"
+                                            CornerRadius="6" Padding="10,7" MinHeight="49" ToolTip="{Binding FullPath}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="38"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Image Source="{Binding Icon}" Width="26" Height="30" HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                    VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                    MaxHeight="76" LineHeight="19" LineStackingStrategy="BlockLineHeight"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Extension}" Margin="10,0,0,0"
+                                                    Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="OverflowText" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0"
+                                Foreground="{StaticResource Muted}"/>
+                            <Grid x:Name="FolderRow" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="20"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource GlyphFont}" FontSize="12"
+                                    Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="FolderContext" Grid.Column="1" FontSize="12"
+                                    Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Border Grid.Row="3" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="20,10">
+                    <Button x:Name="OpenAppButton" Click="OpenClicked" HorizontalAlignment="Right"
+                        Style="{StaticResource PrimaryButton}" Padding="12,6" FontSize="12" MinHeight="34">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="OpenActionText" Text="파일 기록 보기"/>
+                            <TextBlock Text="&#xE72A;" FontFamily="{StaticResource GlyphFont}" FontSize="12" FontWeight="Normal"
+                                Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Border>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

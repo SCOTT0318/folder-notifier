@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -16,12 +18,10 @@ namespace FolderNotifier;
 
 internal enum WorkspacePage { Monitor, Activity, Settings }
 
-internal sealed record ActivityEntry(string Title, string Detail, bool IsFile, DateTime Timestamp)
+internal sealed record ActivityEntry(string Title, string Detail, bool IsFile, DateTime Timestamp, string? Location = null)
 {
-    public string Time => Timestamp.ToString("HH:mm:ss");
-    public string Glyph => IsFile ? "\uE8A5" : "\uE946";
-    public string IconBackground => IsFile ? "#EAF0FF" : "#F1F3F7";
-    public string IconForeground => IsFile ? "#2563EB" : "#78849A";
+    public string Time => Timestamp.ToString(Timestamp.Date == DateTime.Today ? "HH:mm:ss" : "MM/dd HH:mm");
+    public string DisplayDetail => Location ?? Detail;
     public ImageSource Artwork => IsFile ? NotificationArtwork.File(Path.GetExtension(Title).TrimStart('.')) : NotificationArtwork.Bell;
 }
 
@@ -47,7 +47,8 @@ internal partial class MainWindow : Window
     private bool firstLoad = true;
     private bool changingStartup;
     private string trayStatus = "대기 중";
-    private sealed record NotificationSnapshot(string Title, string Message, IReadOnlyList<string>? Files, string? Folder, bool IsPreview);
+    private sealed record NotificationSnapshot(
+        string Title, string Message, IReadOnlyList<string>? Files, string? Folder, DateTime Timestamp);
     private NotificationSnapshot? latestNotification;
 
     internal int UnreadNotificationCount { get; private set; }
@@ -70,10 +71,10 @@ internal partial class MainWindow : Window
         this.updateDownloadRoot = updateDownloadRoot;
         NavigateTo(WorkspacePage.Monitor);
         var workArea = SystemParameters.WorkArea;
-        MinWidth = Math.Min(900, Math.Max(600, workArea.Width - 32));
-        MinHeight = Math.Min(600, Math.Max(400, workArea.Height - 32));
-        Width = Math.Min(1100, workArea.Width - 32);
-        Height = Math.Min(800, workArea.Height - 32);
+        MinWidth = Math.Min(MinWidth, workArea.Width - 32);
+        MinHeight = Math.Min(MinHeight, workArea.Height - 32);
+        Width = Math.Min(Width, workArea.Width - 32);
+        Height = Math.Min(Height, workArea.Height - 32);
         appIcon = AppIcon.Load();
         trayIcon = AppIcon.Load(size: Forms.SystemInformation.SmallIconSize);
         unreadTrayIcon = AppIcon.Load(unread: true, size: Forms.SystemInformation.SmallIconSize);
@@ -81,7 +82,6 @@ internal partial class MainWindow : Window
         BrandIcon.Source = new BitmapImage(new Uri("pack://application:,,,/FolderNotifier;component/Assets/folder-notifier.png"));
         InboxGraphic.Source = NotificationArtwork.Bell;
         FolderGraphic.Source = NotificationArtwork.Folder;
-        FolderInput.TextChanged += (_, _) => UpdateFolderHeading();
         AppVersionText.Text = $"v{AppUpdater.FormatVersion(AppUpdater.CurrentVersion)}";
         CurrentVersionText.Text = $"현재 {AppVersionText.Text}";
         ActivityList.ItemsSource = Activities;
@@ -98,7 +98,8 @@ internal partial class MainWindow : Window
         trayStop.Click += (_, _) => OnUi(async () => await StopMonitoringAsync());
         settings = AppSettings.Load(out var loadError, settingsPath);
         FolderInput.Text = settings.Folder;
-        UpdateFolderHeading();
+        FolderInput.TextChanged += (_, _) => UpdateFolderInput();
+        UpdateFolderInput();
         RecursiveSwitch.IsChecked = settings.IncludeSubfolders;
         AutoStartSwitch.IsChecked = settings.StartOnLaunch;
         NotificationDurationSelector.ItemsSource = Enumerable.Range(1, 5);
@@ -157,7 +158,7 @@ internal partial class MainWindow : Window
                 settings.Save();
             }
             startupRegistration.SetEnabled(enabled);
-            StartupHint.Text = "로그인 후 트레이에서 감시";
+            StartupHint.Text = "Windows 로그인 후 트레이에서 감시를 시작합니다.";
             AddHistory(enabled ? "Windows 자동 실행 켜짐" : "Windows 자동 실행 꺼짐",
                 enabled ? "다음 로그인부터 저장된 폴더 감시를 시작합니다." : "Windows 로그인 자동 실행 등록을 해제했습니다.");
         }
@@ -203,37 +204,73 @@ internal partial class MainWindow : Window
     }
 
     private async void StartClicked(object sender, RoutedEventArgs e) => await StartMonitoringAsync();
-    private async void StopClicked(object sender, RoutedEventArgs e) => await StopMonitoringAsync();
+    private async void StopClicked(object sender, RoutedEventArgs e)
+    {
+        var hadFocus = StopButton.IsKeyboardFocused;
+        await StopMonitoringAsync();
+        if (hadFocus && IsActive) StartButton.Focus();
+    }
+
+    private async void FolderInputKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || !StartButton.IsEnabled) return;
+        e.Handled = true;
+        await StartMonitoringAsync();
+    }
     private void OpenFolderClicked(object sender, RoutedEventArgs e) => OpenFolder();
     private void HideClicked(object sender, RoutedEventArgs e) => HideToTray();
     private void ExitClicked(object sender, RoutedEventArgs e) => ExitApp();
     private void TestNotificationClicked(object sender, RoutedEventArgs e)
     {
-        const string message = "예시 파일로 알림 디자인을 확인했습니다. 실제 파일은 추가하지 않았습니다.";
-        ShowNotification("새 파일 2개 도착", message, files: new[] { "월간 보고서.pdf", "입고 목록.xlsx" },
+        ShowNotification("새 파일 2개 도착", "", unreadCount: 0, files: new[] { "월간 보고서.pdf", "입고 목록.xlsx" },
             folder: string.IsNullOrWhiteSpace(FolderInput.Text) ? "예시 폴더 · 업무 자료" : FolderInput.Text, isPreview: true);
-        AddHistory("알림 미리보기", message);
     }
 
     private void ShowNotification(string title, string message, int unreadCount = 1,
         IReadOnlyList<string>? files = null, string? folder = null, bool isPreview = false)
     {
         if (closing || sessionEnding) return;
+        var timestamp = DateTime.Now;
         if (unreadCount > 0)
         {
-            latestNotification = new(title, message, files?.ToArray(), folder, isPreview);
+            latestNotification = new(title, message, files?.ToArray(), folder, timestamp);
             UnreadNotificationCount = (int)Math.Min(int.MaxValue, (long)UnreadNotificationCount + unreadCount);
             UpdateNotificationIndicator();
         }
         NotificationPopup ??= new NotificationWindow(OpenNotificationActivity, TimeSpan.FromSeconds(settings.NotificationDurationSeconds));
-        NotificationPopup.ShowNotification(title, message, files, folder, isPreview);
+        NotificationPopup.ShowNotification(title, message, files, folder, isPreview, timestamp);
     }
     private void ClearClicked(object sender, RoutedEventArgs e)
     {
+        if (!ClearHistoryButton.IsEnabled) return;
+        ClearHistoryPrompt.Visibility = Visibility.Visible;
+        CancelClearHistoryButton.Focus();
+    }
+
+    private void CancelClearClicked(object sender, RoutedEventArgs e) => CancelClearHistory();
+
+    private void ClearHistoryKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        CancelClearHistory();
+    }
+
+    private void CancelClearHistory()
+    {
+        ClearHistoryPrompt.Visibility = Visibility.Collapsed;
+        ClearHistoryButton.Focus();
+    }
+
+    private void ConfirmClearClicked(object sender, RoutedEventArgs e)
+    {
+        if (ClearHistoryPrompt.Visibility != Visibility.Visible) return;
+        ClearHistoryPrompt.Visibility = Visibility.Collapsed;
         MarkNotificationsRead();
         Activities.Clear(); totalAdded = 0; FileCount.Text = "0"; EmptyState.Visibility = Visibility.Visible;
         latestNotification = null;
         UpdateInboxCard();
+        ActivityList.Focus();
     }
 
     private void MarkReadClicked(object sender, RoutedEventArgs e) => MarkNotificationsRead();
@@ -267,33 +304,39 @@ internal partial class MainWindow : Window
     {
         var unread = UnreadNotificationCount > 0;
         InboxGraphic.Source = unread ? NotificationArtwork.UnreadBell : NotificationArtwork.Bell;
-        NotificationCard.Background = (Brush)new BrushConverter().ConvertFromString(unread ? "#FFF5F5" : "#FFFFFF")!;
-        NotificationCard.BorderBrush = (Brush)new BrushConverter().ConvertFromString(unread ? "#F2C3C8" : "#DFE7F2")!;
         UnreadCountBadge.Visibility = unread ? Visibility.Visible : Visibility.Collapsed;
         UnreadCountText.Text = UnreadNotificationCount > 99 ? "99+" : UnreadNotificationCount.ToString("N0");
         UnreadCountBadge.ToolTip = $"미확인 알림 {UnreadNotificationCount:N0}개";
-        InboxStatus.Text = unread ? "확인할 알림이 있어요"
-            : latestNotification is null ? "새 알림을 기다려요" : "모두 확인했어요";
+        InboxStatus.Text = unread ? "미확인 알림이 있어요"
+            : latestNotification is null ? "새 알림 없음" : "모든 알림 확인 완료";
         InboxSummary.Text = latestNotification?.Files is { Count: > 0 } files
             ? string.Join(" · ", files.Take(2).Select(Path.GetFileName)) + (files.Count > 2 ? $" 외 {files.Count - 2}개" : "")
-            : latestNotification?.Title ?? "도착한 파일을 이곳에서 확인하세요";
+            : latestNotification?.Title ?? "새 파일이 도착하면 알려드려요.";
         InboxSummary.ToolTip = InboxSummary.Text;
         NotificationInboxButton.IsEnabled = latestNotification is not null;
+        ClearHistoryButton.IsEnabled = Activities.Count > 0 || latestNotification is not null;
     }
 
     private void ShowLatestNotification(object sender, RoutedEventArgs e)
     {
         if (closing || sessionEnding || latestNotification is not { } latest) return;
         NotificationPopup ??= new NotificationWindow(OpenNotificationActivity, TimeSpan.FromSeconds(settings.NotificationDurationSeconds));
-        NotificationPopup.ShowNotification(latest.Title, latest.Message, latest.Files, latest.Folder, latest.IsPreview);
+        NotificationPopup.ShowNotification(latest.Title, latest.Message, latest.Files, latest.Folder, timestamp: latest.Timestamp);
     }
 
-    private void UpdateFolderHeading()
+    private void UpdateFolderInput()
     {
         var path = FolderInput.Text.Trim();
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
-        MonitorFolderName.Text = path.Length == 0 ? "폴더를 연결하세요" : string.IsNullOrEmpty(name) ? path : name;
-        MonitorFolderName.ToolTip = path;
+        var hasPath = path.Length > 0;
+        MonitorFolderName.Text = hasPath ? string.IsNullOrEmpty(name) ? path : name : "폴더를 선택하세요";
+        MonitorFolderName.ToolTip = FolderInput.ToolTip = hasPath ? path : null;
+        FolderInputError.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetHelpText(FolderInput, "");
+        OpenFolderButton.IsEnabled = hasPath;
+        StartButton.IsEnabled = trayStart.Enabled = hasPath && cancellation is null && !closing;
+        if (StatusText.Text == "대기 중")
+            StatusDetail.Text = hasPath ? "경로 입력란에서 Enter를 눌러 감시를 시작할 수 있어요." : "폴더를 선택한 뒤 감시를 시작하세요.";
     }
 
     private void NavigateTo(WorkspacePage page)
@@ -304,33 +347,35 @@ internal partial class MainWindow : Window
         var settingsPage = page == WorkspacePage.Settings;
         var selected = monitoring ? MonitorNavButton : activity ? ActivityNavButton : SettingsNavButton;
         foreach (var button in new[] { MonitorNavButton, ActivityNavButton, SettingsNavButton })
+        {
             button.Tag = button == selected ? "selected" : null;
-        PageTitle.Text = monitoring ? "내 파일 모니터" : activity ? "파일 기록" : "환경 설정";
-        PageSubtitle.Text = monitoring ? "도착한 파일과 알림을 한곳에서 확인하세요."
-            : activity ? "도착한 파일과 감시 상태를 시간순으로 확인하세요." : "감시 범위와 앱 실행 방식을 설정하세요.";
-        MonitorCard.Visibility = monitoring ? Visibility.Visible : Visibility.Collapsed;
+            AutomationProperties.SetItemStatus(button, button == selected ? "선택됨" : "");
+        }
+        PageTitle.Text = monitoring ? "모니터링" : activity ? "파일 기록" : "환경 설정";
+        PageSubtitle.Text = monitoring ? "새 파일이 도착하면 Windows 트레이에서 알려드려요."
+            : activity ? "최근 활동 500개를 최신순으로 표시합니다." : "감시 범위, 알림 표시 시간과 자동 실행을 설정합니다.";
+        MonitorOverview.Visibility = monitoring ? Visibility.Visible : Visibility.Collapsed;
         ActivityCard.Visibility = settingsPage ? Visibility.Collapsed : Visibility.Visible;
-        RightPanel.Visibility = activity ? Visibility.Collapsed : Visibility.Visible;
-        NotificationCard.Visibility = monitoring ? Visibility.Visible : Visibility.Collapsed;
-        SettingsCard.Visibility = activity ? Visibility.Collapsed : Visibility.Visible;
-        WorkspaceLayout.RowDefinitions[3].Height = new GridLength(monitoring ? 18 : 0);
-        WorkspaceBody.ColumnDefinitions[1].Width = new GridLength(monitoring ? 16 : 0);
-        WorkspaceBody.ColumnDefinitions[2].Width = new GridLength(monitoring ? 264 : 0);
-        Grid.SetColumnSpan(ActivityCard, monitoring ? 1 : 3);
-        Grid.SetColumn(RightPanel, monitoring ? 2 : 0);
-        Grid.SetColumnSpan(RightPanel, monitoring ? 1 : 3);
-        RightPanel.RowDefinitions[1].Height = new GridLength(monitoring ? 14 : 0);
-        MainSurface.MinHeight = monitoring ? 760 : 520;
-        if (settingsPage) MainSurface.ClearValue(HeightProperty);
-        else MainSurface.SetBinding(HeightProperty, new System.Windows.Data.Binding("ActualHeight") { Source = RootScroller });
-        SettingsCard.Padding = new Thickness(settingsPage ? 28 : 18);
-        SettingsHeading.FontSize = settingsPage ? 20 : 16;
-        SettingsPageHint.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
-        NotificationDurationRow.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
-        UpdatePanel.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
-        Resources["SettingsLabelSize"] = settingsPage ? 14d : 12d;
-        Resources["SettingsDescriptionSize"] = settingsPage ? 12d : 10d;
+        ActivityHeading.Text = monitoring ? "최근 활동" : "전체 활동";
+        SettingsView.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
+        ClearHistoryPrompt.Visibility = Visibility.Collapsed;
+        UpdateWorkspaceLayout();
         RootScroller.ScrollToTop();
+    }
+
+    private void WorkspaceSizeChanged(object sender, SizeChangedEventArgs e) => UpdateWorkspaceLayout();
+
+    private void UpdateWorkspaceLayout()
+    {
+        var stacked = RootScroller.ActualWidth < 620;
+        Grid.SetColumn(RightPanel, stacked ? 0 : 2);
+        Grid.SetRow(RightPanel, stacked ? 2 : 0);
+        OverviewGutter.Width = new GridLength(stacked ? 0 : 14);
+        InboxColumn.Width = new GridLength(stacked ? 0 : 252);
+        OverviewRowGutter.Height = new GridLength(stacked ? 12 : 0);
+        InboxRow.Height = stacked ? GridLength.Auto : new GridLength(0);
+        var minimumHeight = CurrentPage == WorkspacePage.Monitor ? (stacked ? 730 : 540) : 385;
+        MainSurface.Height = CurrentPage == WorkspacePage.Settings ? double.NaN : Math.Max(minimumHeight, RootScroller.ActualHeight);
     }
     private void NavigateMonitor(object sender, RoutedEventArgs e) => NavigateTo(WorkspacePage.Monitor);
     private void NavigateActivity(object sender, RoutedEventArgs e) => NavigateTo(WorkspacePage.Activity);
@@ -361,7 +406,16 @@ internal partial class MainWindow : Window
         try { folder = Path.GetFullPath(FolderInput.Text.Trim()); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            MessageBox.Show(this, "올바른 폴더 경로를 입력해 주세요.", "폴더 확인", MessageBoxButton.OK, MessageBoxImage.Warning);
+            const string message = "올바른 폴더 경로를 입력해 주세요.";
+            FolderInputError.Text = message;
+            FolderInputError.Visibility = Visibility.Visible;
+            AutomationProperties.SetHelpText(FolderInput, message);
+            if (IsVisible)
+            {
+                NavigateTo(WorkspacePage.Monitor);
+                FolderInput.Focus();
+            }
+            else ShowNotification("폴더 경로 확인", message, unreadCount: 0);
             return;
         }
         activeFolder = folder; FolderInput.Text = folder;
@@ -372,6 +426,7 @@ internal partial class MainWindow : Window
         cancellation = new CancellationTokenSource();
         SetRunning(true);
         SetStatus("준비 중", "기존 파일을 확인하고 있습니다…", "#EAF0FF", "#2563EB");
+        SetTrayStatus("준비 중");
         var monitor = new RealtimeFolderMonitor(folder, settings.IncludeSubfolders);
         monitoringTask = MonitorLoopAsync(monitor, cancellation.Token);
         await monitoringTask;
@@ -410,7 +465,7 @@ internal partial class MainWindow : Window
                     if (lastError is not null) AddHistory("연결 복구", activeFolder);
                     lastError = null;
                     if (!baselineReady) { baselineReady = true; AddHistory("감시 시작", activeFolder); }
-                    var detail = update.IsRealtime ? "실시간 이벤트 감시 · 누락 재확인 30초" : "이벤트 연결 재시도 · 2초 간격 재확인";
+                    var detail = update.IsRealtime ? "실시간 이벤트 감시" : "연결 재시도 · 2초마다 확인";
                     SetStatus("감시 중", $"{detail} · 최근 확인 {DateTime.Now:HH:mm:ss}",
                         update.IsRealtime ? "#E9F6EE" : "#FFF4E8", update.IsRealtime ? "#20844D" : "#B56712");
                     SetTrayStatus(update.IsRealtime ? "실시간 감시 중" : "이벤트 연결 재시도");
@@ -462,22 +517,35 @@ internal partial class MainWindow : Window
     private void NotifyAdded(IReadOnlyList<string> files)
     {
         totalAdded += files.Count; FileCount.Text = totalAdded.ToString("N0");
-        foreach (var path in files.TakeLast(500)) AddHistory(Path.GetFileName(path), path, true);
+        var rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(activeFolder));
+        if (string.IsNullOrEmpty(rootName)) rootName = activeFolder;
+        foreach (var path in files.TakeLast(500))
+        {
+            var subfolder = Path.GetDirectoryName(Path.GetRelativePath(activeFolder, path));
+            var location = string.IsNullOrEmpty(subfolder) ? rootName : Path.Combine(rootName, subfolder);
+            AddHistory(Path.GetFileName(path), path, isFile: true, location: location);
+        }
         var title = files.Count == 1 ? "새 파일 도착" : $"새 파일 {files.Count:N0}개 도착";
         ShowNotification(title, "", files.Count, files, activeFolder);
     }
 
-    private void AddHistory(string title, string detail, bool isFile = false)
+    private void AddHistory(string title, string detail, bool isFile = false, string? location = null)
     {
-        Activities.Insert(0, new(title, detail, isFile, DateTime.Now));
+        Activities.Insert(0, new(title, detail, isFile, DateTime.Now, location));
         while (Activities.Count > 500) Activities.RemoveAt(Activities.Count - 1);
         EmptyState.Visibility = Visibility.Collapsed;
+        ClearHistoryButton.IsEnabled = true;
     }
     private void SetRunning(bool running)
     {
+        var shouldFocusStop = running && (StartButton.IsKeyboardFocused || FolderInput.IsKeyboardFocused);
         FolderInput.IsEnabled = BrowseButton.IsEnabled = RecursiveSwitch.IsEnabled = AutoStartSwitch.IsEnabled = !running;
-        StartButton.IsEnabled = trayStart.Enabled = !running && !closing;
+        StartButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        StopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        StartButton.IsEnabled = trayStart.Enabled = !running && !closing && !string.IsNullOrWhiteSpace(FolderInput.Text);
         StopButton.IsEnabled = trayStop.Enabled = running && !closing;
+        SettingsPageHint.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        if (shouldFocusStop) StopButton.Focus();
     }
     private void SaveSettings()
     {

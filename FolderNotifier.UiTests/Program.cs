@@ -65,6 +65,8 @@ internal static class Program
                 Check(ReferenceEquals(window.InboxGraphic.Source, NotificationArtwork.Bell)
                     && window.UnreadCountBadge.Visibility == Visibility.Collapsed && !window.NotificationInboxButton.IsEnabled,
                     "The dedicated notification card starts with a drawn bell and no unread badge");
+                Check(!window.StartButton.IsEnabled && !window.OpenFolderButton.IsEnabled,
+                    "The empty folder state disables actions that require a path");
                 Check(window.AppVersionText.Text == "v" + typeof(MainWindow).Assembly.GetName().Version!.ToString(3),
                     "The visible version identifies the installed UI revision");
                 window.FolderInput.Focus();
@@ -80,11 +82,12 @@ internal static class Program
                 Check(popup.Left >= workArea.Left && popup.Top >= workArea.Top
                     && popup.Left + popup.ActualWidth <= workArea.Right && popup.Top + popup.ActualHeight <= workArea.Bottom,
                     "Notification is fully inside the desktop work area above the taskbar");
-                Check(window.Activities.Any(row => row.Title == "알림 미리보기") && window.FileCount.Text == "0",
-                    "Test is recorded in history without incrementing the new-file count");
-                Check(window.UnreadNotificationCount == 1 && window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is not null
-                    && window.TrayTooltip.Contains("미확인 1개") && window.MarkReadButton.Visibility == Visibility.Visible,
-                    "Test notification sets the tray badge, taskbar overlay, unread count and tooltip");
+                Check(window.Activities.Count == 0 && window.FileCount.Text == "0"
+                    && !window.MarkReadButton.IsEnabled && !window.ClearHistoryButton.IsEnabled,
+                    "Preview leaves history empty and history actions unavailable");
+                Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null
+                    && !window.NotificationInboxButton.IsEnabled && !window.UnreadCountBadge.IsVisible,
+                    "Preview leaves unread indicators and the latest real alert unchanged");
                 await WaitUntil(() => !popup.IsArriving);
                 SavePreview(popup, Path.Combine(parent, "ui-preview-notification.png"));
                 Check(popup.NotificationGraphic.Source is DrawingImage && popup.NotificationGraphic.ActualWidth >= 64
@@ -94,39 +97,26 @@ internal static class Program
                     && Images(popup.FileList).Any(image => ReferenceEquals(image.Source, popup.DisplayedFiles[1].Icon))
                     && !ReferenceEquals(popup.DisplayedFiles[0].Icon, popup.DisplayedFiles[1].Icon),
                     "PDF and spreadsheet rows render distinct graphical file icons");
-                Check(ReferenceEquals(window.InboxGraphic.Source, NotificationArtwork.UnreadBell)
-                    && window.UnreadCountBadge.IsVisible && window.UnreadCountText.Text == "1"
-                    && window.InboxSummary.Text.Contains("월간 보고서.pdf"),
-                    "New notifications update the main card bell, red badge and filename summary");
                 window.TestNotificationButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(ReferenceEquals(popup, window.NotificationPopup), "Repeated test reuses one popup");
                 popup.DismissButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await WaitUntil(() => !popup.IsVisible);
                 Check(!popup.IsVisible, "Notification close button dismisses the popup");
-                Check(window.UnreadNotificationCount == 2 && window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is not null,
-                    "Dismissing a popup preserves the unread badge and accumulates notifications");
-                window.NotificationInboxButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(popup.IsVisible && window.UnreadNotificationCount == 2 && window.UnreadCountText.Text == "2",
-                    "The main notification card can reopen the latest alert without adding unread counts");
-                SavePreview(window, Path.Combine(parent, "ui-preview-unread-card.png"));
-                popup.Dismiss();
-                await WaitUntil(() => !popup.IsVisible);
                 await TestNotificationLifetime();
                 await TestArrivalAnimation(parent);
                 await TestDepartureAnimation(parent);
                 await TestNotificationDuration(root);
                 await TestFilenameLayout(parent);
-                window.MarkReadButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null
-                    && window.MarkReadButton.Visibility == Visibility.Visible && !window.MarkReadButton.IsEnabled && window.FileCount.Text == "0",
-                    "Mark-read clears both badges without changing detected-file totals");
-                Check(ReferenceEquals(window.InboxGraphic.Source, NotificationArtwork.Bell)
-                    && window.UnreadCountBadge.Visibility == Visibility.Collapsed && window.NotificationInboxButton.IsEnabled,
-                    "Acknowledgment resets the card graphic while retaining access to the latest alert");
                 TestIconFrames();
+                await window.StartMonitoringAsync();
+                Check(window.FolderInputError.IsVisible && window.StatusText.Text == "대기 중",
+                    "An invalid start request leaves the monitor idle and gives inline folder guidance");
                 window.FolderInput.Text = folder;
                 Check(window.MonitorFolderName.Text == "감시 폴더" && (string)window.MonitorFolderName.ToolTip == folder,
                     "The folder panel identifies the selected folder and retains its full path");
+                Check(!window.FolderInputError.IsVisible && window.StartButton.IsEnabled && window.OpenFolderButton.IsEnabled,
+                    "Correcting the folder clears inline guidance and enables path actions");
+                window.SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 window.RecursiveSwitch.IsChecked = true;
                 window.LoginStartupSwitch.IsChecked = true;
                 Check(startup.IsEnabled, "Login startup is registered immediately");
@@ -142,6 +132,7 @@ internal static class Program
                 startup.FailWrites = false;
                 await UpdateTests.Run(parent, root);
                 TestIsolatedRegistry();
+                window.MonitorNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 window.StartButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await WaitUntil(() => window.StatusText.Text == "감시 중");
                 Check(window.IsRealtimeMonitoring && window.StatusDetail.Text.Contains("실시간 이벤트 감시"),
@@ -150,17 +141,26 @@ internal static class Program
                     "The folder graphic reflects an active realtime connection");
                 Check(!window.FolderInput.IsEnabled && !window.RecursiveSwitch.IsEnabled && !window.AutoStartSwitch.IsEnabled,
                     "Monitoring locks the folder and options");
-                Check(window.StopButton.IsEnabled, "Stop enabled while monitoring");
+                Check(window.StopButton.IsVisible && window.StopButton.IsEnabled && !window.StartButton.IsVisible,
+                    "Stop is the single visible monitoring action while active");
                 Check(window.LoginStartupSwitch.IsEnabled && window.NotificationDurationSelector.IsEnabled,
                     "Login startup and notification duration remain editable while monitoring");
                 var child = Directory.CreateDirectory(Path.Combine(folder, "하위")).FullName;
                 File.WriteAllText(Path.Combine(child, "테스트 파일.txt"), "UI integration");
                 await WaitUntil(() => window.FileCount.Text == "1");
                 Check(window.Activities.Any(row => row.Title == "테스트 파일.txt" && row.IsFile), "Async scan updates activity and count");
+                Check(window.Activities.Any(row => row.IsFile && row.Title == "테스트 파일.txt"
+                    && row.DisplayDetail == Path.Combine("감시 폴더", "하위")
+                    && row.Detail == Path.Combine(child, "테스트 파일.txt")),
+                    "The file row shows a concise folder location and retains the complete path");
                 Check(window.EmptyState.Visibility == Visibility.Collapsed, "Activity replaces the empty state");
                 Check(popup.IsVisible && popup.NotificationTitle.Text == "새 파일 도착"
                     && popup.DisplayedFiles.Any(file => file.Name == "테스트 파일.txt"), "New-file detection uses the same visible notification path");
                 Check(window.UnreadNotificationCount == 1 && window.HasUnreadTrayIcon, "Detected files mark the app as unread");
+                Check(ReferenceEquals(window.InboxGraphic.Source, NotificationArtwork.UnreadBell)
+                    && window.UnreadCountBadge.IsVisible && window.UnreadCountText.Text == "1"
+                    && window.InboxSummary.Text.Contains("테스트 파일.txt"),
+                    "Real notifications update the main card and its file summary");
                 File.WriteAllText(Path.Combine(folder, "업무자료.pdf"), "test fixture only");
                 File.WriteAllText(Path.Combine(folder, "입고 목록.xlsx"), "test fixture only");
                 await WaitUntil(() => window.FileCount.Text == "3");
@@ -173,6 +173,18 @@ internal static class Program
                 await WaitUntil(() => !popup.IsVisible);
                 Check(window.UnreadNotificationCount == 3 && window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is not null
                     && window.TrayTooltip.Contains("미확인 3개"), "Dismissing the popup preserves the unread badge");
+                var activityCount = window.Activities.Count;
+                window.TestNotificationButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(popup.NotificationKind.Text == "알림 미리보기" && window.Activities.Count == activityCount
+                    && window.UnreadNotificationCount == 3 && window.UnreadCountText.Text == "3",
+                    "Preview does not disturb existing history or unread indicators");
+                window.NotificationInboxButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(popup.IsVisible && popup.DisplayedFiles.Any(file => file.Name == "업무자료.pdf")
+                    && window.UnreadNotificationCount == 3 && window.UnreadCountText.Text == "3",
+                    "Recent notifications reopen the latest real alert without increasing the unread count");
+                popup.Dismiss();
+                await WaitUntil(() => !popup.IsVisible);
+                SavePreview(window, Path.Combine(parent, "ui-preview-unread-card.png"));
                 SavePreview(window, Path.Combine(parent, "ui-preview.png"));
                 window.Width = window.MinWidth;
                 window.Height = window.MinHeight;
@@ -180,10 +192,11 @@ internal static class Program
                 window.UpdateLayout();
                 Console.WriteLine($"Minimum layout: window={window.ActualWidth}x{window.ActualHeight}, client={window.RootScroller.ActualWidth}x{window.RootScroller.ActualHeight}, scroll={window.RootScroller.ScrollableHeight}");
                 Check(window.ActivityList.ActualHeight > 100, "Minimum window retains usable history");
-                Check(window.StartButton.TransformToAncestor(window).Transform(new Point(window.StartButton.ActualWidth, 0)).X < window.ActualWidth,
-                    "Primary action remains inside the minimum window");
-                Check(window.RecursiveSwitch.TransformToAncestor(window).Transform(new Point(window.RecursiveSwitch.ActualWidth, 0)).X < window.ActualWidth,
-                    "Settings remain inside the minimum window");
+                Check(window.StopButton.IsVisible
+                    && window.StopButton.TransformToAncestor(window).Transform(new Point(window.StopButton.ActualWidth, window.StopButton.ActualHeight)).X < window.ActualWidth,
+                    "The active monitoring action remains inside the minimum window");
+                Check(!window.SettingsCard.IsVisible && !window.RecursiveSwitch.IsVisible,
+                    "Settings are available on their dedicated page");
                 SavePreview(window, Path.Combine(parent, "ui-preview-minimum.png"));
                 window.SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Task.Delay(100);
@@ -193,6 +206,9 @@ internal static class Program
                     "Settings navigation switches to a dedicated full-width settings screen");
                 Check(((SolidColorBrush)window.SettingsNavButton.Background).Color != ((SolidColorBrush)window.MonitorNavButton.Background).Color,
                     "Sidebar navigation visibly distinguishes the selected section");
+                Check(window.RecursiveSwitch.IsVisible
+                    && window.RecursiveSwitch.TransformToAncestor(window).Transform(new Point(window.RecursiveSwitch.ActualWidth, 0)).X < window.ActualWidth,
+                    "Settings remain inside the minimum window");
                 SavePreview(window, Path.Combine(parent, "ui-preview-settings.png"));
                 var recordedFileNames = window.Activities.Where(row => row.IsFile).Select(row => row.Title).ToArray();
                 window.ActivityNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -207,7 +223,8 @@ internal static class Program
                 SavePreview(window, Path.Combine(parent, "ui-preview-history.png"));
                 window.MonitorNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Task.Delay(100);
-                Check(window.CurrentPage == WorkspacePage.Monitor && window.MonitorCard.IsVisible && window.RightPanel.IsVisible
+                Check(window.CurrentPage == WorkspacePage.Monitor && window.PageTitle.Text == "모니터링"
+                    && window.MonitorCard.IsVisible && window.RightPanel.IsVisible
                     && window.RootScroller.VerticalOffset == 0,
                     "Monitoring navigation restores its dashboard and resets the outer scroll position");
                 window.RootScroller.ScrollToBottom();
@@ -240,16 +257,39 @@ internal static class Program
                     "The notification's file-list action opens the actual file-history page");
                 Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null,
                     "Opening the app from the notification clears unread indicators");
-                var recordedFiles = window.FileCount.Text;
                 window.MonitorNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                window.TestNotificationButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(window.StartButton.IsVisible && window.StartButton.IsEnabled && !window.StopButton.IsVisible,
+                    "Start is the single visible monitoring action after stopping");
+                window.StartButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitUntil(() => window.StatusText.Text == "감시 중");
+                File.WriteAllText(Path.Combine(folder, "확인할 파일.txt"), "mark-read fixture");
+                await WaitUntil(() => window.FileCount.Text == "4");
                 window.MarkReadButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(window.FileCount.Text == recordedFiles && window.Activities.Any(row => row.IsFile),
-                    "Acknowledging notifications preserves file counts and history");
-                window.TestNotificationButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                window.ClearHistoryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null
-                    && window.Activities.Count == 0, "Clearing history also clears unread indicators");
+                    && !window.MarkReadButton.IsEnabled && window.FileCount.Text == "4"
+                    && window.Activities.Any(row => row.IsFile && row.Title == "확인할 파일.txt"),
+                    "Mark-read clears both badges and preserves file totals and history");
+                Check(ReferenceEquals(window.InboxGraphic.Source, NotificationArtwork.Bell)
+                    && !window.UnreadCountBadge.IsVisible && window.NotificationInboxButton.IsEnabled,
+                    "Acknowledgment resets the card graphic while retaining access to the latest alert");
+
+                File.WriteAllText(Path.Combine(folder, "정리할 파일.txt"), "history clear fixture");
+                await WaitUntil(() => window.FileCount.Text == "5" && window.UnreadNotificationCount == 1);
+                window.ActivityNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.ClearHistoryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(window.ConfirmClearHistoryButton.IsVisible && window.CancelClearHistoryButton.IsVisible
+                    && window.UnreadNotificationCount == 1 && window.FileCount.Text == "5",
+                    "Requesting a clear shows confirmation before changing any history");
+                window.CancelClearHistoryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(!window.ConfirmClearHistoryButton.IsVisible
+                    && window.Activities.Any(row => row.IsFile && row.Title == "정리할 파일.txt"),
+                    "Cancel preserves the existing history");
+                window.ClearHistoryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.ConfirmClearHistoryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null
+                    && window.Activities.Count == 0 && window.FileCount.Text == "0" && window.EmptyState.IsVisible
+                    && !window.ClearHistoryButton.IsEnabled && !window.ConfirmClearHistoryButton.IsVisible,
+                    "Confirm clears history and unread indicators and restores the empty state");
                 Check(!window.NotificationInboxButton.IsEnabled && window.UnreadCountBadge.Visibility == Visibility.Collapsed,
                     "Clearing history clears the latest-alert card as well");
                 window.ExitApp();

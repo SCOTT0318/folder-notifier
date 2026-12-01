@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
-using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace FolderNotifier;
 
@@ -33,7 +34,7 @@ internal partial class NotificationWindow : Window
     internal NotificationWindow(Action openApp, TimeSpan? duration = null, bool? animationsEnabled = null)
     {
         InitializeComponent();
-        NotificationGraphic.Source = NotificationArtwork.UnreadBell;
+        NotificationGraphic.Source = NotificationArtwork.Bell;
         this.openApp = openApp;
         animateArrival = animationsEnabled ?? SystemParameters.ClientAreaAnimation;
         dismissal = new DispatcherTimer
@@ -41,18 +42,19 @@ internal partial class NotificationWindow : Window
             Interval = duration ?? TimeSpan.FromSeconds(5)
         };
         dismissal.Tick += (_, _) => Dismiss();
+        IsKeyboardFocusWithinChanged += (_, _) => RefreshDismissal();
         SizeChanged += (_, _) => PositionOnDesktop();
         Closed += (_, _) => dismissal.Stop();
     }
 
     internal void SetDisplayDuration(int seconds)
     {
-        dismissal.Stop();
         dismissal.Interval = TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 5));
-        if (IsVisible && !IsArriving && !IsDeparting && !pointerOver) dismissal.Start();
+        RefreshDismissal();
     }
 
-    internal void ShowNotification(string title, string message, IReadOnlyList<string>? files = null, string? folder = null, bool isPreview = false)
+    internal void ShowNotification(string title, string message, IReadOnlyList<string>? files = null, string? folder = null,
+        bool isPreview = false, DateTime? timestamp = null)
     {
         var alreadyVisible = IsVisible;
         var reversingExit = alreadyVisible && IsDeparting;
@@ -69,15 +71,22 @@ internal partial class NotificationWindow : Window
         var hasFiles = DisplayedFiles.Count > 0;
         FilePanel.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         NotificationMessage.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
-        FolderContext.Text = folder ?? "파일 이름과 위치를 한눈에 확인하세요";
+        FolderContext.Text = folder ?? "";
         FolderContext.ToolTip = folder;
-        OverflowText.Text = files?.Count > 3 ? $"외 {files.Count - 3:N0}개 · 전체 목록은 앱에서 확인" : "";
-        OverflowText.Visibility = files?.Count > 3 ? Visibility.Visible : Visibility.Collapsed;
-        NotificationKind.Text = isPreview ? "알림 미리보기" : hasFiles ? "감시 폴더에 추가됨" : "안내";
-        NotificationTime.Text = DateTime.Now.ToString("HH:mm");
-        OpenActionText.Text = hasFiles ? "파일 목록 보기  →" : "폴더 알림 열기  →";
-        PopupCount.Text = hasFiles ? files!.Count.ToString("N0") : "!";
-        PopupCountBadge.Visibility = Visibility.Visible;
+        FolderRow.Visibility = string.IsNullOrWhiteSpace(folder) ? Visibility.Collapsed : Visibility.Visible;
+        var fileCount = files?.Count ?? 0;
+        OverflowText.Text = fileCount > 3 ? $"외 {fileCount - 3:N0}개" : "";
+        OverflowText.Visibility = fileCount > 3 ? Visibility.Visible : Visibility.Collapsed;
+        NotificationKind.Text = isPreview ? "알림 미리보기" : "";
+        NotificationKind.Visibility = isPreview ? Visibility.Visible : Visibility.Collapsed;
+        var shownTime = timestamp ?? DateTime.Now;
+        NotificationTime.Text = shownTime.ToString(shownTime.Date == DateTime.Today ? "HH:mm" : "MM/dd HH:mm");
+        OpenActionText.Text = hasFiles ? "파일 기록 보기" : "폴더 알림 열기";
+        AutomationProperties.SetName(OpenAppButton, OpenActionText.Text);
+        PopupCount.Text = fileCount > 99 ? "99+" : fileCount.ToString("N0");
+        PopupCountBadge.ToolTip = hasFiles ? $"새 파일 {fileCount:N0}개" : null;
+        PopupCountBadge.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
+        BodyScroll.ScrollToTop();
         // A single popup is reused; bursts update its content and restart its lifetime.
         if ((!alreadyVisible || reversingExit) && animateArrival)
         {
@@ -92,7 +101,7 @@ internal partial class NotificationWindow : Window
         if (animateArrival)
             BellRotation.BeginAnimation(RotateTransform.AngleProperty,
                 new DoubleAnimation(-7, 7, TimeSpan.FromMilliseconds(110)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), FillBehavior = FillBehavior.Stop });
-        if (!IsArriving && !pointerOver) dismissal.Start();
+        RefreshDismissal();
     }
 
     private void BeginArrival(double offset, double opacity)
@@ -113,7 +122,7 @@ internal partial class NotificationWindow : Window
             ArrivalTranslation.BeginAnimation(TranslateTransform.YProperty, null);
             ArrivalSurface.BeginAnimation(OpacityProperty, null);
             IsArriving = false;
-            if (!pointerOver) dismissal.Start();
+            RefreshDismissal();
         };
         ArrivalTranslation.BeginAnimation(TranslateTransform.YProperty, slide);
         ArrivalSurface.BeginAnimation(OpacityProperty, fade);
@@ -173,11 +182,21 @@ internal partial class NotificationWindow : Window
     }
     private void DismissClicked(object sender, RoutedEventArgs e) => Dismiss();
     private void OpenClicked(object sender, RoutedEventArgs e) { Dismiss(); openApp(); }
-    private void PauseDismissal(object sender, MouseEventArgs e) { pointerOver = true; dismissal.Stop(); }
+    private void PauseDismissal(object sender, MouseEventArgs e)
+    {
+        pointerOver = true;
+        RefreshDismissal();
+    }
     private void ResumeDismissal(object sender, MouseEventArgs e)
     {
         pointerOver = false;
-        if (IsVisible && !IsArriving && !IsDeparting) { dismissal.Stop(); dismissal.Start(); }
+        RefreshDismissal();
+    }
+    private void RefreshDismissal()
+    {
+        dismissal.Stop();
+        if (IsVisible && !IsArriving && !IsDeparting && !pointerOver && !IsKeyboardFocusWithin)
+            dismissal.Start();
     }
     private void NotificationKeyDown(object sender, KeyEventArgs e)
     {

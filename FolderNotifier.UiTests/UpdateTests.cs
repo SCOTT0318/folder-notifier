@@ -94,9 +94,10 @@ internal static class UpdateTests
             window.UpdatePanel.BringIntoView();
             await Task.Delay(100);
             window.UpdateLayout();
-            Check(window.RootScroller.ScrollableHeight > 0
-                && window.InstallUpdateButton.TransformToAncestor(window).Transform(new Point(0, window.InstallUpdateButton.ActualHeight)).Y < window.ActualHeight,
-                "Settings scroll to the visible install action without clipping the new update section");
+            var installAction = window.InstallUpdateButton.TransformToAncestor(window)
+                .TransformBounds(new Rect(window.InstallUpdateButton.RenderSize));
+            Check(installAction.Height > 0 && installAction.Top >= 0 && installAction.Bottom < window.ActualHeight,
+                "Settings can bring the install action fully into view");
             Save(window, Path.Combine(previews, "ui-preview-updates.png"));
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;

@@ -102,7 +102,7 @@ internal static class Program
                 Check(ContainsFilename(popup, "실제 추가 파일.txt"), "The popup contains the actual added filename");
                 Check(Control<Image>(popup, "NotificationGraphic").Source is DrawingImage
                     && Control<Border>(popup, "PopupCountBadge").IsVisible && Control<TextBlock>(popup, "PopupCount").Text == "1",
-                    "The installed popup renders vector notification artwork and a red count badge");
+                    "The specified build renders vector popup artwork and the detected-file count");
                 CheckBadge(window, expectedCount: 1);
                 await WaitUntil(() => !(bool)Get(popup, "IsArriving")!);
                 var settledMilliseconds = detectionTimer.Elapsed.TotalMilliseconds;
