@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Windows-11-3767F1?style=flat-square" alt="Windows 11" />
   <img src="https://img.shields.io/badge/Architecture-x64-536783?style=flat-square" alt="x64" />
   <img src="https://img.shields.io/badge/UI-%ED%95%9C%EA%B5%AD%EC%96%B4-20844D?style=flat-square" alt="한국어 UI" />
-  <img src="https://img.shields.io/badge/Source-v1.9.1-3767F1?style=flat-square" alt="현재 소스 v1.9.1" />
+  <img src="https://img.shields.io/badge/Source-v1.9.2-3767F1?style=flat-square" alt="현재 소스 v1.9.2" />
   <a href="https://github.com/SCOTT0318/folder-notifier/releases/latest"><img src="https://img.shields.io/github/v/release/SCOTT0318/folder-notifier?style=flat-square&amp;label=Release&amp;color=536783" alt="최신 공개 릴리스" /></a>
 </p>
 
@@ -30,7 +30,7 @@
 ---
 
 > [!NOTE]
-> **v1.9.1 · 2026-10-20** — 앱이 이미 실행 중이어도 바탕 화면·시작 메뉴 아이콘을 다시 실행하면 기존 창이 앞으로 열립니다. 트레이 숨김·최소화 상태를 복원하고 최대화 상태는 유지합니다. [변경 내용](docs/releases/v1.9.1.md)을 확인하세요.
+> **v1.9.2 · 2026-12-01** — 모니터링, 파일 기록, 환경 설정, 알림 팝업을 정리했습니다. 기존 앱에서 **업데이트 확인**을 선택하세요. [변경 내용](docs/releases/v1.9.2.md)을 확인하세요.
 
 <p align="center">
   <a href="#주요-기능">주요 기능</a> &nbsp;·&nbsp;
