@@ -74,7 +74,7 @@ internal static class Program
                 Check((bool)Get(window, "IsRealtimeMonitoring")!, "The supplied assembly arms realtime filesystem events");
                 Check(Control<TextBlock>(window, "AppVersionText").Text == "v" + assembly.GetName().Version!.ToString(3),
                     "The installed screen identifies its exact UI version");
-                Click(window, "HideButton");
+                window.Close();
                 await WaitUntil(() => !window.IsVisible);
                 var mainHandle = new WindowInteropHelper(window).Handle;
                 Check(!IsWindowVisible(mainHandle), "The actual Windows main window is hidden to the tray");

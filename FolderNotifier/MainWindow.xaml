@@ -37,8 +37,6 @@
                             Click="NavigateSettings" Style="{StaticResource NavButton}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Row="2">
-                    <Button x:Name="HideButton" Content="트레이로 숨기기" local:ButtonIcon.Glyph="&#xE73F;"
-                            Click="HideClicked" Style="{StaticResource NavButton}" ToolTip="창을 숨겨도 감시는 계속됩니다."/>
                     <Button x:Name="ExitButton" Content="앱 종료" local:ButtonIcon.Glyph="&#xE7E8;"
                             Click="ExitClicked" Style="{StaticResource NavButton}" ToolTip="감시를 중지하고 앱을 종료합니다."/>
                     <Border Height="1" Background="{StaticResource Line}" Margin="8,10"/>
@@ -326,7 +324,13 @@
                 <StackPanel x:Name="SettingsView" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,22">
                     <Border x:Name="SettingsCard" Style="{StaticResource Card}" Padding="19,17">
                         <StackPanel>
-                            <TextBlock Text="감시 및 실행" Style="{StaticResource SectionTitleText}"/>
+                            <DockPanel>
+                                <Button x:Name="HideButton" DockPanel.Dock="Right" Content="트레이로 숨기기"
+                                        local:ButtonIcon.Glyph="&#xE73F;" Click="HideClicked" Style="{StaticResource QuietButton}"
+                                        ToolTip="닫기(X)와 같이 창을 숨기고 감시를 계속합니다."
+                                        Padding="10,6" MinHeight="34" Margin="12,0,0,0"/>
+                                <TextBlock Text="감시 및 실행" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center"/>
+                            </DockPanel>
                             <TextBlock x:Name="SettingsPageHint" Text="감시를 중지하면 하위 폴더와 앱 실행 시 감시 옵션을 변경할 수 있습니다."
                                        Visibility="Collapsed" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,5,0,0"/>
                             <Grid Style="{StaticResource SettingsRow}">

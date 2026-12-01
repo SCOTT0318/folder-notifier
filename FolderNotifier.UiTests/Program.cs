@@ -195,8 +195,8 @@ internal static class Program
                 Check(window.StopButton.IsVisible
                     && window.StopButton.TransformToAncestor(window).Transform(new Point(window.StopButton.ActualWidth, window.StopButton.ActualHeight)).X < window.ActualWidth,
                     "The active monitoring action remains inside the minimum window");
-                Check(!window.SettingsCard.IsVisible && !window.RecursiveSwitch.IsVisible,
-                    "Settings are available on their dedicated page");
+                Check(!window.SettingsCard.IsVisible && !window.RecursiveSwitch.IsVisible && !window.HideButton.IsVisible,
+                    "Monitoring leaves settings options and the tray hide button on the Settings page");
                 SavePreview(window, Path.Combine(parent, "ui-preview-minimum.png"));
                 window.SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Task.Delay(100);
@@ -209,6 +209,8 @@ internal static class Program
                 Check(window.RecursiveSwitch.IsVisible
                     && window.RecursiveSwitch.TransformToAncestor(window).Transform(new Point(window.RecursiveSwitch.ActualWidth, 0)).X < window.ActualWidth,
                     "Settings remain inside the minimum window");
+                Check(window.HideButton.IsVisible && window.HideButton.IsEnabled,
+                    "Settings exposes the tray hide button");
                 SavePreview(window, Path.Combine(parent, "ui-preview-settings.png"));
                 var recordedFileNames = window.Activities.Where(row => row.IsFile).Select(row => row.Title).ToArray();
                 window.ActivityNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -217,6 +219,7 @@ internal static class Program
                     && window.ActivityCard.IsVisible && !window.MonitorCard.IsVisible && !window.RightPanel.IsVisible
                     && window.ActivityCard.ActualWidth > 500 && window.ActivityList.ActualHeight > 250,
                     "Activity navigation switches to a dedicated expanded file-history screen");
+                Check(!window.HideButton.IsVisible, "File history leaves the tray hide button on the Settings page");
                 Check(window.IsRealtimeMonitoring && window.FileCount.Text == "3"
                     && window.Activities.Where(row => row.IsFile).Select(row => row.Title).SequenceEqual(recordedFileNames),
                     "Changing screens preserves live monitoring, file totals and the existing history");
@@ -255,6 +258,12 @@ internal static class Program
                 Check(window.IsVisible && !popup.IsVisible, "Opening from the tray restores the app without a popup");
                 Check(window.UnreadNotificationCount == 0 && !window.HasUnreadTrayIcon && window.TaskbarItemInfo.Overlay is null,
                     "Opening from the tray clears unread indicators");
+                window.SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.HideButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(!window.IsVisible && !popup.IsVisible, "The Settings tray hide button hides the main window without showing a popup");
+                window.ShowWindow();
+                Check(window.IsVisible && window.CurrentPage == WorkspacePage.Settings && window.HideButton.IsVisible,
+                    "Opening from the tray restores the Settings page and its tray hide button");
                 window.MonitorNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(window.StartButton.IsVisible && window.StartButton.IsEnabled && !window.StopButton.IsVisible,
                     "Start is the single visible monitoring action after stopping");
